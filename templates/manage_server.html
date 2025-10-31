@@ -1,0 +1,350 @@
+{% extends "_layout.html" %}
+{% block title %}Yönet: {{ server_name }}{% endblock %}
+
+{% block head %}
+<style>
+    /* ... stillerin çoğu aynı ... */
+    .panel-container { display: flex; height: calc(100vh - 80px); margin: -2rem -2rem 0 -2rem; }
+    .panel-left { flex: 0 0 250px; background-color: #333; padding: 20px; border-right: 2px solid #444; overflow-y: auto; }
+    .panel-middle { flex-grow: 1; display: flex; flex-direction: column; background-color: #1e1e1e; }
+    .panel-right { flex: 0 0 250px; background-color: #333; padding: 20px; border-left: 2px solid #444; overflow-y: auto; }
+    .btn { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9rem; margin-left: 5px; }
+    .btn:disabled { background-color: #555; cursor: not-allowed; }
+    .btn-start { background-color: #5cb85c; color: white; }
+    .btn-stop { background-color: #d9534f; color: white; }
+    .btn-clear { background-color: #f0ad4e; color: white; }
+    .btn-primary { background-color: #0275d8; color: white; }
+    .btn-secondary { background-color: #6c757d; color: white; }
+    .btn-full-width { width: 100%; margin: 0 0 10px 0; }
+    
+    .middle-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 2px solid #444; }
+    .middle-header h2 { margin: 0; }
+    .broadcast-area { padding: 10px 20px; background-color: #252525; border-bottom: 2px solid #444; display: flex; gap: 10px; }
+    .broadcast-area input { flex-grow: 1; background: #333; color: white; border: 1px solid #555; padding: 10px; border-radius: 4px; }
+    .broadcast-area input:disabled { background-color: #444; }
+    #console-output { flex-grow: 1; padding: 20px; margin: 0; overflow-y: scroll; font-family: monospace; white-space: pre-wrap; }
+    .console-input-area { padding: 10px 20px; background-color: #252525; border-top: 2px solid #444; }
+    #console-input { width: calc(100% - 20px); background: #333; color: white; border: 1px solid #555; padding: 10px; border-radius: 4px; }
+    #console-input:disabled { background-color: #444; }
+    
+    .log-error { color: #d9534f; }
+    .log-success { color: #5cb85c; }
+    .log-system { color: #0275d8; font-style: italic; }
+    
+    .action-item { background-color: #444; padding: 15px; margin-bottom: 15px; border-radius: 5px; }
+    .action-item h3 { margin-top: 0; }
+    .action-item p { font-size: 0.9rem; color: #ccc; margin-bottom: 10px; }
+    input[type="file"] { background-color: #555; color: #fff; padding: 8px; border-radius: 4px; width: 100%; box-sizing: border-box; }
+    input[type="file"]::file-selector-button { background-color: #6c757d; border: none; padding: 8px; border-radius: 4px; color: white; cursor: pointer; }
+    #action-log { background-color: #1e1e1e; padding: 10px; border-radius: 4px; height: 150px; overflow-y: scroll; font-family: monospace; white-space: pre-wrap; font-size: 0.85rem; border: 1px solid #555; }
+    
+    /* YENİ (V2c): Sağ Panel Oyuncu Listesi Stilleri */
+    .player-list {
+        list-style: none;
+        padding: 0;
+    }
+    .player-item {
+        background-color: #444;
+        margin-bottom: 8px;
+        border-radius: 4px;
+        overflow: hidden; /* Açılır menü için */
+    }
+    .player-name {
+        padding: 12px;
+        font-weight: bold;
+        cursor: pointer;
+        display: block;
+        transition: background-color 0.2s;
+    }
+    .player-name:hover {
+        background-color: #555;
+    }
+    .player-actions {
+        display: none; /* Başlangıçta gizli */
+        background-color: #3a3a3a;
+        padding: 10px;
+        display: none;
+    }
+    .btn-player-action {
+        width: 100%;
+        margin: 4px 0;
+        font-size: 0.9rem;
+        text-align: left;
+        padding: 8px;
+    }
+    #no-players-message {
+        color: #ccc;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+    <div class="panel-container">
+        
+        <div class="panel-left">
+            <h2>Hızlı Eylemler</h2>
+            
+            <div class="action-item">
+                <h3>Plugin Yükle</h3>
+                <p>Sunucunun 'plugins' klasörüne bir .jar dosyası yükler.</p>
+                <form action="{{ url_for('upload_plugin', server_name=server_name) }}" method="POST" enctype="multipart/form-data">
+                    <input type="file" name="plugin_file" accept=".jar" required>
+                    <button type="submit" class="btn btn-primary btn-full-width" style="margin-top: 10px;">Yükle</button>
+                </form>
+            </div>
+            
+            <div class="action-item">
+                <h3>Dünyaları İndir</h3>
+                <p>'world', 'world_nether' ve 'world_the_end' klasörlerini .zip olarak indir.</p>
+                <a href="{{ url_for('download_worlds', server_name=server_name) }}" class="btn btn-secondary btn-full-width">
+                    İndirmeyi Başlat
+                </a>
+            </div>
+            
+            <div class="action-item">
+                <h3>Sunucuyu Yedekle</h3>
+                <p>Sunucunun tüm klasörünü (dünyalar, pluginler, ayarlar) 'backups' klasörüne ziple.</p>
+                <button id="btn-backup" class="btn btn-secondary btn-full-width">
+                    Şu An Yedek Al
+                </button>
+            </div>
+            
+            <hr style="border-color: #555; margin-top: 20px;">
+            <h3>Eylem Günlüğü</h3>
+            <pre id="action-log">Gerçekleştirilen eylemlerin logları burada görünür...</pre>
+        </div>
+
+        <div class="panel-middle">
+            <div class="middle-header">
+                <h2>Konsol: {{ server_name }}</h2>
+                <div class="console-actions">
+                    <button id="btn-start" class="btn btn-start">BAŞLAT</button>
+                    <button id="btn-stop" class="btn btn-stop" disabled>DURDUR</button>
+                    <button id="btn-clear" class="btn btn-clear">Temizle</button>
+                </div>
+            </div>
+            
+            <div class="broadcast-area">
+                <input type="text" id="broadcast-input" placeholder="Sunucuya duyuru gönder (/say)..." disabled>
+                <button id="btn-broadcast" class="btn btn-primary" disabled>Gönder</button>
+            </div>
+            
+            <pre id="console-output">Panel V2'ye hoş geldiniz. Sunucu durumu yükleniyor...</pre>
+            
+            <div class="console-input-area">
+                <input type="text" id="console-input" placeholder="Konsola komut yaz (sunucu çalışırken)..." disabled>
+            </div>
+        </div>
+
+        <div class="panel-right">
+            <h2>Oyuncular</h2>
+            <ul class="player-list" id="player-list">
+                </ul>
+            <p id="no-players-message" style="color: #ccc;">(Sunucu çalışmıyor veya oyuncu yok)</p>
+        </div>
+        
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const socket = io();
+    const serverName = "{{ server_name }}";
+    const initialStatus = "{{ status }}";
+
+    // --- Element Seçicileri ---
+    // Orta Panel
+    const consoleOutput = document.getElementById('console-output');
+    const consoleInput = document.getElementById('console-input');
+    const btnStart = document.getElementById('btn-start');
+    const btnStop = document.getElementById('btn-stop');
+    const btnClear = document.getElementById('btn-clear');
+    const broadcastInput = document.getElementById('broadcast-input');
+    const btnBroadcast = document.getElementById('btn-broadcast');
+    
+    // Sol Panel
+    const btnBackup = document.getElementById('btn-backup');
+    const actionLog = document.getElementById('action-log');
+    
+    // YENİ (V2c): Sağ Panel
+    const playerListUL = document.getElementById('player-list');
+    const noPlayersMessage = document.getElementById('no-players-message');
+
+    // --- Sayfa Yükleme Olayları ---
+    socket.on('connect', () => {
+        console.log('Socket.IO bağlandı, log tarihçesi isteniyor...');
+        consoleOutput.innerHTML = '';
+        socket.emit('request_log_history', { 'name': serverName });
+    });
+
+    if (initialStatus === 'active') {
+        btnStart.disabled = true;
+        btnStop.disabled = false;
+        consoleInput.disabled = false;
+        broadcastInput.disabled = false;
+        btnBroadcast.disabled = false;
+    } else {
+        btnStart.disabled = false;
+        btnStop.disabled = true;
+        consoleInput.disabled = true;
+        broadcastInput.disabled = true;
+        btnBroadcast.disabled = true;
+    }
+
+    // --- Orta Panel Olayları ---
+    btnStart.addEventListener('click', function() {
+        consoleOutput.innerHTML = '';
+        socket.emit('start_server', { 'name': serverName });
+        btnStart.disabled = true;
+        btnStart.textContent = 'Başlatılıyor...';
+    });
+
+    btnStop.addEventListener('click', function() {
+        socket.emit('stop_server', { 'name': serverName });
+        btnStop.disabled = true;
+        btnStop.textContent = 'Durduruluyor...';
+    });
+
+    btnClear.addEventListener('click', () => { consoleOutput.innerHTML = ''; });
+
+    function sendBroadcast() {
+        const message = broadcastInput.value;
+        if (message.trim() === '' || !serverName || consoleInput.disabled) return;
+        const command = `say ${message}`;
+        sendCommand(command); // Kısayol fonksiyonu kullan
+        broadcastInput.value = '';
+    }
+    btnBroadcast.addEventListener('click', sendBroadcast);
+    broadcastInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendBroadcast(); });
+
+    consoleInput.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' && !consoleInput.disabled) {
+            const command = consoleInput.value;
+            if (command.trim() === '') return;
+            sendCommand(command);
+            consoleInput.value = '';
+        }
+    });
+    
+    // YENİ (V2c): Komut gönderme yardımcı fonksiyonu
+    function sendCommand(command, echo = true) {
+        socket.emit('send_command', {
+            'name': serverName,
+            'command': command
+        });
+        if (echo) {
+            consoleOutput.innerHTML += `<span class="log-system">> ${command}</span>\n`;
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+    }
+
+    // --- Sol Panel Olayları ---
+    btnBackup.addEventListener('click', function() {
+        if (confirm(`'${serverName}' sunucusunun tam yedeğini almak istediğinizden emin misiniz?`)) {
+            actionLog.innerHTML = '';
+            btnBackup.disabled = true;
+            btnBackup.textContent = 'Yedekleniyor...';
+            socket.emit('backup_now', { 'name': serverName });
+        }
+    });
+    
+    // --- Socket Dinleyicileri ---
+    socket.on('console_log', function(data) {
+        if (data.server_name === serverName) {
+            let logClass = data.type === 'error' ? 'log-error' : (data.type === 'system' ? 'log-system' : '');
+            consoleOutput.innerHTML += `<span class="${logClass}">${data.log}</span>\n`;
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+    });
+
+    socket.on('server_status_changed', function(data) {
+        if (data.name === serverName) {
+            const isActive = (data.status === 'active');
+            btnStart.disabled = isActive;
+            btnStart.textContent = 'BAŞLAT';
+            btnStop.disabled = !isActive;
+            btnStop.textContent = 'DURDUR';
+            consoleInput.disabled = !isActive;
+            broadcastInput.disabled = !isActive;
+            btnBroadcast.disabled = !isActive;
+            
+            // Sunucu durduysa oyuncu listesini de temizle
+            if (!isActive) {
+                playerListUL.innerHTML = '';
+                noPlayersMessage.style.display = 'block';
+            }
+        }
+    });
+
+    socket.on('action_log', function(data) {
+        let logClass = data.type === 'error' ? 'log-error' : (data.type === 'success' ? 'log-success' : '');
+        actionLog.innerHTML += `<span class="${logClass}">${data.log}</span>\n`;
+        actionLog.scrollTop = actionLog.scrollHeight;
+        if (data.log.includes('[HATA]') || data.log.includes('[BAŞARI]')) {
+            btnBackup.disabled = false;
+            btnBackup.textContent = 'Şu An Yedek Al';
+        }
+    });
+
+    // --- YENİ (V2c): Oyuncu Listesi Dinleyicisi ---
+    socket.on('update_player_list', function(data) {
+        // Sadece bu sunucunun listesini güncelle
+        if (data.server_name !== serverName) return;
+        
+        const players = data.players || [];
+        playerListUL.innerHTML = ''; // Listeyi temizle
+
+        if (players.length === 0) {
+            noPlayersMessage.style.display = 'block';
+        } else {
+            noPlayersMessage.style.display = 'none';
+            players.forEach(playerName => {
+                const li = document.createElement('li');
+                li.className = 'player-item';
+                li.innerHTML = `
+                    <span class="player-name">${playerName}</span>
+                    <div class="player-actions">
+                        <button class="btn btn-primary btn-player-action btn-full-width" data-action="op" data-player="${playerName}">Yetki Ver (OP)</button>
+                        <button class="btn btn-secondary btn-player-action btn-full-width" data-action="deop" data-player="${playerName}">Yetki Al (De-OP)</button>
+                        <button class="btn btn-danger btn-player-action btn-full-width" data-action="kill" data-player="${playerName}">Öldür (Kill)</button>
+                    </div>
+                `;
+                playerListUL.appendChild(li);
+            });
+        }
+    });
+    
+    // YENİ (V2c): Oyuncu Listesi Tıklama Yöneticisi
+    playerListUL.addEventListener('click', function(event) {
+        const target = event.target;
+        
+        // Tıklanan yer oyuncu adı mı?
+        if (target.classList.contains('player-name')) {
+            // Tıklananın altındaki eylem menüsünü bul
+            const actionsDiv = target.nextElementSibling;
+            // Diğer tüm açık menüleri kapat
+            document.querySelectorAll('.player-actions').forEach(div => {
+                if (div !== actionsDiv) div.style.display = 'none';
+            });
+            // Bu menüyü aç/kapat
+            actionsDiv.style.display = actionsDiv.style.display === 'block' ? 'none' : 'block';
+        }
+        
+        // Tıklanan yer bir eylem butonu mu?
+        if (target.classList.contains('btn-player-action')) {
+            const action = target.dataset.action; // 'op', 'deop', 'kill'
+            const player = target.dataset.player; // 'Ali'
+            
+            if (!action || !player) return;
+            
+            if (confirm(`'${player}' üzerinde '${action}' işlemini yapmak istediğinizden emin misiniz?`)) {
+                const command = `${action} ${player}`;
+                sendCommand(command, true); // Komutu konsola yansıtarak gönder
+                // Menüyü kapat
+                target.parentElement.style.display = 'none';
+            }
+        }
+    });
+
+</script>
+{% endblock %}

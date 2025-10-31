@@ -1,0 +1,108 @@
+{% extends "_layout.html" %}
+{% block title %}Anasayfa - Panel V2{% endblock %}
+
+{% block head %}
+<style>
+    .server-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 1.5rem;
+    }
+    .server-card {
+        background-color: #333;
+        border-radius: 8px;
+        border: 2px solid #444;
+        overflow: hidden;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .server-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 6px 15px rgba(0,0,0,0.5);
+    }
+    .server-card-header {
+        padding: 1rem 1.5rem;
+        border-bottom: 2px solid #444;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .server-card-header h3 {
+        margin: 0;
+        font-size: 1.5rem;
+    }
+    .status-indicator {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background-color: #6c757d; /* Gri (inactive) */
+    }
+    .status-indicator.active {
+        background-color: #28a745; /* Yeşil (active) */
+        box-shadow: 0 0 10px #28a745;
+    }
+    .server-card-body {
+        padding: 1.5rem;
+    }
+    .server-card-body p {
+        margin: 0 0 1.5rem 0;
+        color: #ccc;
+        height: 40px; /* 2 satırlık açıklama alanı */
+        overflow: hidden;
+    }
+    .server-card a {
+        text-decoration: none;
+        color: inherit;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+    <h2>Sunucu Listesi</h2>
+    
+    <div class="server-grid">
+        {% if not sunucular %}
+            <p>Henüz hiç sunucu oluşturulmamış. <a href="{{ url_for('create_server_page') }}">İlk sunucunuzu oluşturun.</a></p>
+        {% else %}
+            {% for sunucu in sunucular %}
+                <a href="{{ url_for('manage_server', server_name=sunucu.name) }}" id="server-card-{{ sunucu.name }}">
+                    <div class="server-card">
+                        <div class="server-card-header">
+                            <h3>{{ sunucu.name }}</h3>
+                            <div class="status-indicator {{ sunucu.status }}" title="Durum: {{ sunucu.status }}"></div>
+                        </div>
+                        <div class="server-card-body">
+                            <p>{{ sunucu.description or 'Açıklama girilmemiş.' }}</p>
+                            <span class="btn btn-primary">Yönet</span>
+                        </div>
+                    </div>
+                </a>
+            {% endfor %}
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const socket = io();
+
+    // Sunucu durum değişikliklerini (başla/dur) dinle
+    socket.on('server_status_changed', function(data) {
+        const serverName = data.name;
+        const newStatus = data.status; // 'active' veya 'inactive'
+        
+        const cardLink = document.getElementById(`server-card-${serverName}`);
+        if (cardLink) {
+            const indicator = cardLink.querySelector('.status-indicator');
+            const title = cardLink.querySelector('.status-indicator');
+            
+            if (newStatus === 'active') {
+                indicator.classList.add('active');
+                title.setAttribute('title', 'Durum: active');
+            } else {
+                indicator.classList.remove('active');
+                title.setAttribute('title', 'Durum: inactive');
+            }
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,20 @@
+# Sunucu verileri - ÇOK BÜYÜK VE ÖZEL
+# Asla GitHub'a gönderme!
+servers/
+
+# Sürüm dosyaları - BÜYÜK
+surumler/
+
+# Yedekler - ÇOK BÜYÜK VE ÖZEL
+backups/
+
+# Geçici indirme dosyaları
+temp_files/
+
+# Python cache dosyaları
+__pycache__/
+*.pyc
+
+# (Eğer varsa) Python sanal ortamı
+.venv/
+venv/

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giriş Yap - Minecraft Panel V2</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #333; color: #fff; display: grid; place-items: center; min-height: 100vh; }
+        .login-box { background-color: #444; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .login-box h2 { text-align: center; margin-top: 0; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; }
+        .form-group input { width: 300px; padding: 0.75rem; border: none; border-radius: 4px; background-color: #555; color: #fff; }
+        .btn { display: block; width: 100%; padding: 0.75rem; background-color: #5cb85c; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem; }
+        .btn:hover { background-color: #4cae4c; }
+        .flash-messages { list-style: none; padding: 0; margin-bottom: 1rem; }
+        .flash-messages .danger { background-color: #d9534f; color: #fff; padding: 1rem; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="login-box">
+        <h2>Panel V2 Girişi</h2>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <ul class="flash-messages">
+            {% for category, message in messages %}
+              <li class="{{ category }}">{{ message }}</li>
+            {% endfor %}
+            </ul>
+          {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('login') }}" method="POST">
+            <div class="form-group">
+                <label for="username">Kullanıcı Adı:</label>
+                <input type="text" id="username" name="username" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Şifre:</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            <button type="submit" class="btn">Giriş Yap</button>
+        </form>
+    </div>
+</body>
+</html>

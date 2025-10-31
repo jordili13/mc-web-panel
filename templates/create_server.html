@@ -1,0 +1,174 @@
+{% extends "_layout.html" %}
+{% block title %}Sunucu Ekle - Panel V2{% endblock %}
+
+{% block head %}
+<style>
+    .create-container {
+        display: flex;
+        gap: 2rem;
+    }
+    .form-section {
+        flex: 1;
+        background-color: #333;
+        padding: 2rem;
+        border-radius: 8px;
+    }
+    .log-section {
+        flex: 1;
+        background-color: #1e1e1e;
+        border-radius: 8px;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+    }
+    .form-group { margin-bottom: 1.25rem; }
+    .form-group label { display: block; margin-bottom: 0.5rem; font-weight: bold; }
+    .form-group input, .form-group select, .form-group textarea {
+        width: 100%;
+        padding: 0.75rem;
+        border: none;
+        border-radius: 4px;
+        background-color: #555;
+        color: #fff;
+        box-sizing: border-box;
+    }
+    .form-group textarea {
+        min-height: 80px;
+        resize: vertical;
+    }
+    .form-group input[type="checkbox"] {
+        width: auto;
+        height: 20px;
+        width: 20px;
+        vertical-align: middle;
+    }
+    .form-group label.inline-label {
+        display: inline-block;
+        margin-left: 0.5rem;
+    }
+    .btn-create { width: 100%; }
+    .btn-create:disabled { background-color: #555; cursor: not-allowed;}
+    
+    #creation-log {
+        flex-grow: 1;
+        font-family: monospace;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        overflow-y: scroll;
+        margin: 0;
+        background-color: #1e1e1e;
+        color: #f1f1f1;
+    }
+    .log-error { color: #d9534f; }
+    .log-success { color: #5cb85c; }
+</style>
+{% endblock %}
+
+{% block content %}
+    <h2>Yeni Sunucu Oluştur</h2>
+    
+    <div class="create-container">
+        <div class="form-section">
+            <form id="form-create-server">
+                <div class="form-group">
+                    <label for="sunucu_adi">Sunucu Adı (Klasör Adı)</label>
+                    <input type="text" id="sunucu_adi" required>
+                </div>
+                <div class="form-group">
+                    <label for="surum">Sürüm (.jar Dosyası)</label>
+                    <select id="surum" required>
+                        <option value="">Sürüm Seçin...</option>
+                        {% for surum in surumler %}
+                            <option value="{{ surum }}">{{ surum }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="port">Sunucu Portu</label>
+                    <input type="number" id="port" placeholder="örn: 25566" required>
+                </div>
+                <div class="form-group">
+                    <label for="ram_gb">RAM Miktarı (GB)</label>
+                    <select id="ram_gb" required>
+                        {% for ram in ram_options %}
+                            <option value="{{ ram }}" {% if ram == 2 %}selected{% endif %}>{{ ram }} GB</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="online_mode">Online Mod</label>
+                    <select id="online_mode">
+                        <option value="true">True (Açık)</option>
+                        <option value="false" selected>False (Kapalı)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <input type="checkbox" id="keep_inventory" checked>
+                    <label for="keep_inventory" class="inline-label">gamerule keepInventory = true (Tüm dünyalarda)</label>
+                </div>
+                <div class="form-group">
+                    <label for="description">Sunucu Açıklaması (Ana sayfada görünecek)</label>
+                    <textarea id="description" placeholder="örn: oynamak için..."></textarea>
+                </div>
+                
+                <button type="submit" id="btn-create" class="btn btn-success btn-create">Oluştur</button>
+            </form>
+        </div>
+
+        <div class="log-section">
+            <h3>Oluşturma İşlem Günlüğü</h3>
+            <pre id="creation-log">Oluşturma işlemini başlatmak için formu doldurun...</pre>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const socket = io();
+
+    const form = document.getElementById('form-create-server');
+    const createButton = document.getElementById('btn-create');
+    const logArea = document.getElementById('creation-log');
+
+    form.addEventListener('submit', function(event) {
+        event.preventDefault(); // Sayfa yenilemesini engelle
+        
+        const data = {
+            'adi': document.getElementById('sunucu_adi').value,
+            'surum': document.getElementById('surum').value,
+            'port': document.getElementById('port').value,
+            'online_mode': document.getElementById('online_mode').value,
+            'ram_gb': document.getElementById('ram_gb').value,
+            'keep_inventory': document.getElementById('keep_inventory').checked,
+            'description': document.getElementById('description').value
+        };
+
+        if (!data.adi || !data.surum || !data.port || !data.ram_gb) {
+            alert('Lütfen gerekli tüm alanları doldurun.');
+            return;
+        }
+
+        logArea.innerHTML = '';
+        createButton.disabled = true;
+        createButton.textContent = 'Oluşturuluyor...';
+
+        // V2 için yeni olayı tetikle
+        socket.emit('create_server_v2', data);
+    });
+
+    // V1'deki gibi logları dinle
+    socket.on('creation_log', function(data) {
+        let logClass = data.type === 'error' ? 'log-error' : (data.type === 'success' ? 'log-success' : '');
+        logArea.innerHTML += `<span class="${logClass}">${data.log}</span>\n`;
+        logArea.scrollTop = logArea.scrollHeight;
+    });
+
+    // İşlem bittiğinde yönlendirme
+    socket.on('creation_complete', function(data) {
+        logArea.innerHTML += `<span class="log-success">\nİşlem tamamlandı. Ana sayfaya yönlendiriliyorsunuz...</span>\n`;
+        setTimeout(() => {
+            window.location.href = data.redirect_url;
+        }, 2000); // 2 saniye bekle ve yönlendir
+    });
+</script>
+{% endblock %}
